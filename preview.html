@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mobstudio - Preview</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, sans-serif;
+    }
+  </style>
+</head>
+<body>
+<script>
+  (function () {
+    'use strict';
+    
+    // Captura erros globais de JavaScript
+    window.addEventListener('error', function(e) {
+      console.error('Erro no preview:', e.error);
+      // Não quebra a página, apenas loga o erro
+    });
+    
+    // Captura erros não tratados
+    window.addEventListener('unhandledrejection', function(e) {
+      console.error('Promise rejeitada:', e.reason);
+    });
+    
+    try {
+      var html = localStorage.getItem('vscodeClone_previewHtml');
+      if (!html) {
+        document.body.innerHTML =
+          '<div style="padding: 20px; text-align: center;"><h1>Nenhum preview disponível</h1><p>Clique em <strong>Executar</strong> no editor.</p></div>';
+      } else {
+        // Limpa o body antes de escrever
+        document.body.innerHTML = '';
+        
+        // Abre documento e escreve HTML
+        document.open();
+        document.write(html);
+        document.close();
+        
+        // Aguarda um pouco para garantir que scripts executem
+        setTimeout(function() {
+          console.log('Preview carregado com sucesso');
+        }, 100);
+      }
+    } catch (e) {
+      console.error('Erro ao carregar preview:', e);
+      document.body.innerHTML =
+        '<div style="padding: 20px;"><h1 style="color:red;">Erro ao carregar preview</h1><pre style="background: #f5f5f5; padding: 10px; border-radius: 4px;">' + 
+        String(e) + '</pre><p>Verifique o console do navegador para mais detalhes.</p></div>';
+    }
+  })();
+</script>
+</body>
+</html>
+
+

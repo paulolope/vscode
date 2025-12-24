@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mobstudio - editor de código</title>
+
+<style>
+html, body {
+  margin: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: #1e1e1e;
+  color: #cccccc;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Titlebar removida - VS Code Web não usa titlebar customizada */
+
+/* Área principal: activity bar + sidebar + editor/painéis */
+#main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  background: #1e1e1e;
+}
+
+/* Activity bar à esquerda (ícones) - Estilo VS Code Web */
+#activitybar {
+  width: 48px;
+  background: #2d2d30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 8px;
+  border-right: 1px solid #3e3e42;
+  position: relative;
+}
+
+.activity-item {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 0;
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #858585;
+  cursor: pointer;
+  font-size: 24px;
+  position: relative;
+  transition: background 0.1s;
+}
+
+.activity-item:hover {
+  background: #37373d;
+  color: #cccccc;
+}
+
+.activity-item.active {
+  color: #ffffff;
+}
+
+.activity-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #007acc;
+}
+
+/* Botões de extensões instaladas na Activity Bar */
+#installed-extensions-activity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.extension-activity-item {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 0;
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #858585;
+  cursor: pointer;
+  font-size: 20px;
+  position: relative;
+  transition: background 0.1s;
+}
+
+.extension-activity-item:hover {
+  background: #37373d;
+  color: #cccccc;
+}
+
+.extension-activity-item.active {
+  color: #ffffff;
+}
+
+.extension-activity-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #007acc;
+}
+
+/* Sidebar (Explorer) - Estilo VS Code Web */
+#sidebar {
+  width: 300px;
+  background: #252526;
+  color: #cccccc;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #3e3e42;
+}
+
+#sidebar-header {
+  padding: 8px 12px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #cccccc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 400;
+  border-bottom: 1px solid #3e3e42;
+  background: #252526;
+}
+
+#sidebar-header-actions {
+  display: flex;
+  gap: 4px;
+}
+
+#sidebar-header-actions button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+
+#explorer, #source-control, #extensions, #search, #settings {
+  flex: 1;
+  font-size: 13px;
+  padding: 4px 0 8px 0;
+  overflow: auto;
+  display: none;
+}
+
+#explorer.active, #source-control.active, #extensions.active, #search.active, #settings.active {
+  display: block;
+}
+
+.explorer-root {
+  padding: 0 8px;
+}
+
+.explorer-root-title {
+  font-weight: 600;
+  color: #ccc;
+  margin-bottom: 4px;
+}
+
+.explorer-file {
+  padding: 3px 8px 3px 22px;
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: #cccccc;
+  font-size: 13px;
+  user-select: none;
+  position: relative;
+}
+
+.explorer-file.active {
+  background: #094771;
+  color: #ffffff;
+}
+
+.explorer-file.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #007acc;
+}
+
+.explorer-file:hover:not(.active) {
+  background: #2a2d2e;
+}
+
+.explorer-file-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-blue {
+  color: #007acc;
+}
+
+/* Cores VS Code Web */
+:root {
+  --vscode-editor-background: #1e1e1e;
+  --vscode-sideBar-background: #252526;
+  --vscode-activityBar-background: #2d2d30;
+  --vscode-tab-activeBackground: #1e1e1e;
+  --vscode-tab-inactiveBackground: #2d2d30;
+  --vscode-statusBar-background: #007acc;
+  --vscode-border-color: #3e3e42;
+}
+
+/* Área central: tabs + editor + painel inferior */
+#center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Toolbar removida - VS Code Web não tem toolbar customizada */
+#topo {
+  display: none;
+}
+
+button, select {
+  margin-right: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  background: #3a3d41;
+  color: #f3f3f3;
+  border: 1px solid #3a3d41;
+  border-radius: 3px;
+}
+
+button:hover, select:hover {
+  background: #45494e;
+}
+
+/* Tab bar - Estilo VS Code Web */
+#tabs {
+  height: 35px;
+  background: #1e1e1e;
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 1px solid #3e3e42;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.tab {
+  height: 35px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #969696;
+  cursor: pointer;
+  border-right: 1px solid #3e3e42;
+  background: #2d2d30;
+  min-width: 80px;
+  max-width: 200px;
+  position: relative;
+  transition: background 0.1s;
+}
+
+.tab:hover:not(.active) {
+  background: #37373d;
+  color: #cccccc;
+}
+
+.tab.active {
+  background: #1e1e1e;
+  color: #ffffff;
+  border-bottom: 2px solid #007acc;
+}
+
+.tab.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: #007acc;
+}
+
+.tab .codicon {
+  font-size: 16px;
+  opacity: 0.7;
+}
+
+.tab.active .codicon {
+  opacity: 1;
+}
+
+/* Editor ocupando toda a área central */
+#editor-container {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+#editor {
+  flex: 1;
+  height: 100%;
+}
+
+/* Status bar - Estilo VS Code Web */
+#statusbar {
+  height: 22px;
+  background: #007acc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+  font-size: 12px;
+  color: #ffffff;
+  border-top: 1px solid #0066a8;
+  user-select: none;
+}
+
+/* =========================
+   Layout responsivo
+   ========================= */
+@media (max-width: 900px) {
+  /* Coloca activity bar no topo e conteúdo em coluna */
+  #main {
+    flex-direction: column;
+  }
+
+  #activitybar {
+    width: 100%;
+    height: 48px;
+    flex-direction: row;
+    justify-content: center;
+    padding-top: 0;
+    box-shadow: 0 1px 0 #000;
+  }
+
+  #sidebar {
+    width: 100%;
+    border-right: none;
+    border-top: 1px solid #000;
+    order: 2;
+  }
+
+  #center {
+    order: 3;
+  }
+
+  #editor-container {
+    flex: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Ajusta botões e textos para telas bem pequenas (celular) */
+  #topo {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  button, select {
+    margin-right: 2px;
+    padding: 3px 6px;
+    font-size: 11px;
+  }
+
+  .explorer-root-title {
+    font-size: 11px;
+  }
+
+  #statusbar {
+    font-size: 10px;
+    padding: 0 6px;
+  }
+}
+
+/* Modal de seleção de bibliotecas */
+#library-modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.8);
+  z-index: 10000;
+  align-items: center;
+  justify-content: center;
+}
+
+#library-modal.active {
+  display: flex;
+}
+
+#library-modal-content {
+  background: #252526;
+  border: 1px solid #3c3c3c;
+  border-radius: 8px;
+  padding: 24px;
+  max-width: 500px;
+  width: 90%;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+#library-modal-content h2 {
+  margin: 0 0 16px 0;
+  color: #fff;
+  font-size: 18px;
+}
+
+#library-modal-content p {
+  margin: 0 0 20px 0;
+  color: #ccc;
+  font-size: 13px;
+}
+
+.library-group {
+  margin-bottom: 24px;
+}
+
+.library-group-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.library-option {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  margin-bottom: 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.library-option:hover {
+  background: #37373d;
+}
+
+.library-option input[type="checkbox"] {
+  margin-right: 10px;
+  cursor: pointer;
+}
+
+.library-option input[type="radio"] {
+  margin-right: 10px;
+  cursor: pointer;
+}
+
+.library-option label {
+  cursor: pointer;
+  color: #ccc;
+  font-size: 13px;
+  flex: 1;
+}
+
+.library-option input:checked + label {
+  color: #007acc;
+}
+
+#library-modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #3c3c3c;
+}
+
+#library-modal-actions button {
+  padding: 8px 16px;
+  font-size: 13px;
+}
+
+/* Source Control */
+.source-control-section {
+  padding: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.source-control-section-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #bbb;
+  margin-bottom: 8px;
+  padding: 0 8px;
+}
+
+.source-control-item {
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  border-radius: 3px;
+  color: #ccc;
+  font-size: 13px;
+}
+
+.source-control-item:hover {
+  background: #2a2d2e;
+}
+
+.source-control-item .codicon {
+  font-size: 16px;
+}
+
+.source-control-commit {
+  padding: 8px 12px;
+  border-top: 1px solid #1b1b1f;
+  margin-top: 8px;
+}
+
+.source-control-commit-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #ccc;
+}
+
+.source-control-commit-message {
+  font-size: 11px;
+  color: #888;
+  margin-bottom: 4px;
+}
+
+.source-control-commit-date {
+  font-size: 10px;
+  color: #666;
+}
+
+.source-control-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.source-control-actions button {
+  padding: 4px 8px;
+  font-size: 11px;
+  background: #3a3d41;
+  border: 1px solid #3a3d41;
+  color: #ccc;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.source-control-actions button:hover {
+  background: #45494e;
+}
+
+.source-control-input {
+  width: 100%;
+  padding: 6px 8px;
+  background: #1e1e1e;
+  border: 1px solid #3c3c3c;
+  border-radius: 3px;
+  color: #ccc;
+  font-size: 12px;
+  margin-bottom: 8px;
+  font-family: inherit;
+}
+
+.source-control-input:focus {
+  outline: none;
+  border-color: #007acc;
+}
+
+.source-control-stats {
+  font-size: 11px;
+  color: #888;
+  padding: 4px 8px;
+}
+
+/* Extensions */
+.extension-item {
+  padding: 12px;
+  border-bottom: 1px solid #1b1b1f;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.extension-item:hover {
+  background: #2a2d2e;
+}
+
+.extension-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.extension-name {
+  font-weight: 600;
+  color: #fff;
+  font-size: 13px;
+}
+
+.extension-version {
+  font-size: 11px;
+  color: #888;
+}
+
+.extension-description {
+  font-size: 12px;
+  color: #ccc;
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+
+.extension-author {
+  font-size: 11px;
+  color: #888;
+  margin-bottom: 8px;
+}
+
+.extension-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.extension-actions button {
+  padding: 4px 12px;
+  font-size: 11px;
+  border-radius: 3px;
+  cursor: pointer;
+  border: 1px solid #3a3d41;
+  background: #3a3d41;
+  color: #ccc;
+}
+
+.extension-actions button:hover {
+  background: #45494e;
+}
+
+.extension-actions button.installed {
+  background: #0e639c;
+  border-color: #0e639c;
+  color: #fff;
+}
+
+.extension-actions button.installed:hover {
+  background: #1177bb;
+}
+
+.extension-search {
+  padding: 8px 12px;
+  border-bottom: 1px solid #1b1b1f;
+}
+
+.extension-search input {
+  width: 100%;
+  padding: 6px 8px;
+  background: #1e1e1e;
+  border: 1px solid #3c3c3c;
+  border-radius: 3px;
+  color: #ccc;
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.extension-search input:focus {
+  outline: none;
+  border-color: #007acc;
+}
+
+.extension-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  background: #0e639c;
+  color: #fff;
+  border-radius: 3px;
+  font-size: 10px;
+  margin-left: 6px;
+}
+
+/* Menu Bar */
+#menubar {
+  height: 30px;
+  background: #2d2d30;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  border-bottom: 1px solid #1b1b1f;
+  font-size: 12px;
+}
+
+.menubar-item {
+  position: relative;
+  padding: 4px 12px;
+  cursor: pointer;
+  color: #ccc;
+  user-select: none;
+}
+
+.menubar-item:hover {
+  background: #37373d;
+}
+
+.menubar-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background: #252526;
+  border: 1px solid #3c3c3c;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  min-width: 200px;
+  z-index: 1000;
+  padding: 4px 0;
+}
+
+.menubar-item:hover .menubar-menu {
+  display: block;
+}
+
+.menubar-menu-item {
+  padding: 6px 24px 6px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #ccc;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.menubar-menu-item:hover {
+  background: #37373d;
+  color: #fff;
+}
+
+.menubar-menu-item .codicon {
+  margin-right: 8px;
+  font-size: 14px;
+}
+
+.menubar-shortcut {
+  color: #888;
+  font-size: 11px;
+  margin-left: 16px;
+}
+
+.menubar-menu-divider {
+  height: 1px;
+  background: #3c3c3c;
+  margin: 4px 0;
+}
+
+/* Search Panel */
+.search-section {
+  padding: 8px 12px;
+}
+
+.search-input-group {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.search-input {
+  flex: 1;
+  padding: 6px 8px;
+  background: #1e1e1e;
+  border: 1px solid #3c3c3c;
+  border-radius: 3px;
+  color: #ccc;
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: #007acc;
+}
+
+.search-toggle {
+  padding: 6px 8px;
+  background: #3a3d41;
+  border: 1px solid #3a3d41;
+  border-radius: 3px;
+  color: #ccc;
+  cursor: pointer;
+}
+
+.search-toggle:hover {
+  background: #45494e;
+}
+
+.search-replace-group {
+  margin-bottom: 8px;
+}
+
+.search-options {
+  padding: 8px 0;
+  font-size: 11px;
+  color: #888;
+}
+
+.search-options label {
+  display: block;
+  margin-bottom: 4px;
+  cursor: pointer;
+}
+
+.search-options input[type="checkbox"] {
+  margin-right: 6px;
+}
+
+.search-actions {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.search-btn {
+  padding: 4px 8px;
+  background: #3a3d41;
+  border: 1px solid #3a3d41;
+  border-radius: 3px;
+  color: #ccc;
+  font-size: 11px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.search-btn:hover {
+  background: #45494e;
+}
+
+.search-results {
+  max-height: 200px;
+  overflow-y: auto;
+  font-size: 11px;
+  color: #888;
+}
+
+.search-result-item {
+  padding: 4px 8px;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.search-result-item:hover {
+  background: #2a2d2e;
+}
+
+/* Settings Panel */
+.settings-section {
+  padding: 8px 12px;
+}
+
+.settings-group {
+  margin-bottom: 24px;
+}
+
+.settings-group-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #bbb;
+  margin-bottom: 12px;
+  padding: 0 8px;
+}
+
+.settings-item {
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #ccc;
+  font-size: 12px;
+}
+
+.settings-item label {
+  flex: 1;
+  cursor: pointer;
+}
+
+.settings-item input[type="number"],
+.settings-item select {
+  padding: 4px 8px;
+  background: #1e1e1e;
+  border: 1px solid #3c3c3c;
+  border-radius: 3px;
+  color: #ccc;
+  font-size: 12px;
+  width: 80px;
+}
+
+.settings-item input[type="checkbox"] {
+  margin-right: 8px;
+}
+
+/* Terminal Panel */
+#terminal-panel {
+  height: 200px;
+  background: #1e1e1e;
+  border-top: 1px solid #3c3c3c;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-header {
+  height: 30px;
+  background: #252526;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  font-size: 11px;
+  color: #ccc;
+  border-bottom: 1px solid #1b1b1f;
+}
+
+.panel-close {
+  background: none;
+  border: none;
+  color: #ccc;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 3px;
+}
+
+.panel-close:hover {
+  background: #37373d;
+}
+
+#terminal-content {
+  flex: 1;
+  padding: 8px;
+  overflow-y: auto;
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 12px;
+  color: #ccc;
+}
+
+#terminal-output {
+  margin-bottom: 8px;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.terminal-input-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.terminal-prompt {
+  color: #4ec9b0;
+}
+
+.terminal-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #ccc;
+  font-family: inherit;
+  font-size: inherit;
+  outline: none;
+}
+
+/* Command Palette */
+#command-palette {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 600px;
+  max-width: 90%;
+  background: #252526;
+  border: 1px solid #3c3c3c;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  z-index: 10000;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.command-palette-container {
+  display: flex;
+  flex-direction: column;
+}
+
+#command-palette-input {
+  padding: 12px;
+  background: #1e1e1e;
+  border: none;
+  color: #fff;
+  font-size: 13px;
+  outline: none;
+  border-bottom: 1px solid #3c3c3c;
+}
+
+#command-palette-results {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.command-palette-item {
+  padding: 8px 12px;
+  cursor: pointer;
+  color: #ccc;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.command-palette-item:hover,
+.command-palette-item.selected {
+  background: #37373d;
+  color: #fff;
+}
+
+.command-palette-item .codicon {
+  font-size: 16px;
+  color: #888;
+}
+
+.command-palette-item.selected .codicon {
+  color: #007acc;
+}
+
+/* Status Bar */
+#statusbar {
+  height: 22px;
+  background: #007acc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 11px;
+  color: #fff;
+}
+
+.statusbar-left,
+.statusbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 2px;
+}
+
+.status-item:hover {
+  background: rgba(255,255,255,0.1);
+}
+
+.status-item .codicon {
+  font-size: 12px;
+}
+
+#status-indicator .codicon {
+  color: #4ec9b0;
+  font-size: 8px;
+}
+</style>
+
+<script src="https://unpkg.com/monaco-editor@0.45.0/min/vs/loader.js"></script>
+<!-- Biblioteca de ícones do VS Code (Codicon) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@vscode/codicons@0.0.36/dist/codicon.css">
+</head>
+<body>
+  <!-- Menu Bar -->
+  <div id="menubar" style="display: none;">
+    <div class="menubar-item">
+      <span>Arquivo</span>
+      <div class="menubar-menu">
+        <div class="menubar-menu-item" data-action="new-file">
+          <i class="codicon codicon-new-file"></i> Novo Arquivo
+          <span class="menubar-shortcut">Ctrl+N</span>
+        </div>
+        <div class="menubar-menu-item" data-action="open-file">
+          <i class="codicon codicon-folder-opened"></i> Abrir Arquivo
+          <span class="menubar-shortcut">Ctrl+O</span>
+        </div>
+        <div class="menubar-menu-item" data-action="save-file">
+          <i class="codicon codicon-save"></i> Salvar
+          <span class="menubar-shortcut">Ctrl+S</span>
+        </div>
+        <div class="menubar-menu-divider"></div>
+        <div class="menubar-menu-item" data-action="export-zip">
+          <i class="codicon codicon-cloud-download"></i> Exportar ZIP
+        </div>
+      </div>
+    </div>
+    <div class="menubar-item">
+      <span>Editar</span>
+      <div class="menubar-menu">
+        <div class="menubar-menu-item" data-action="undo">
+          <i class="codicon codicon-arrow-left"></i> Desfazer
+          <span class="menubar-shortcut">Ctrl+Z</span>
+        </div>
+        <div class="menubar-menu-item" data-action="redo">
+          <i class="codicon codicon-arrow-right"></i> Refazer
+          <span class="menubar-shortcut">Ctrl+Y</span>
+        </div>
+        <div class="menubar-menu-divider"></div>
+        <div class="menubar-menu-item" data-action="find">
+          <i class="codicon codicon-search"></i> Localizar
+          <span class="menubar-shortcut">Ctrl+F</span>
+        </div>
+        <div class="menubar-menu-item" data-action="replace">
+          <i class="codicon codicon-replace"></i> Substituir
+          <span class="menubar-shortcut">Ctrl+H</span>
+        </div>
+        <div class="menubar-menu-divider"></div>
+        <div class="menubar-menu-item" data-action="format">
+          <i class="codicon codicon-symbol-color"></i> Formatar Documento
+          <span class="menubar-shortcut">Shift+Alt+F</span>
+        </div>
+      </div>
+    </div>
+    <div class="menubar-item">
+      <span>Visualizar</span>
+      <div class="menubar-menu">
+        <div class="menubar-menu-item" data-action="command-palette">
+          <i class="codicon codicon-symbol-method"></i> Paleta de Comandos
+          <span class="menubar-shortcut">Ctrl+Shift+P</span>
+        </div>
+        <div class="menubar-menu-item" data-action="quick-open">
+          <i class="codicon codicon-file"></i> Abrir Rápido
+          <span class="menubar-shortcut">Ctrl+P</span>
+        </div>
+        <div class="menubar-menu-divider"></div>
+        <div class="menubar-menu-item" data-action="toggle-terminal">
+          <i class="codicon codicon-terminal"></i> Terminal
+          <span class="menubar-shortcut">Ctrl+`</span>
+        </div>
+        <div class="menubar-menu-item" data-action="toggle-sidebar">
+          <i class="codicon codicon-layout-sidebar-left"></i> Alternar Barra Lateral
+          <span class="menubar-shortcut">Ctrl+B</span>
+        </div>
+      </div>
+    </div>
+    <div class="menubar-item">
+      <span>Configurações</span>
+      <div class="menubar-menu">
+        <div class="menubar-menu-item" data-action="open-settings">
+          <i class="codicon codicon-settings-gear"></i> Configurações
+        </div>
+        <div class="menubar-menu-item" data-action="toggle-theme">
+          <i class="codicon codicon-color-mode"></i> Alternar Tema
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main area -->
+  <div id="main">
+    <!-- Activity bar -->
+    <div id="activitybar">
+      <div class="activity-item active" title="Explorer">
+        <i class="codicon codicon-files icon-blue"></i>
+      </div>
+      <div class="activity-item" title="Search">
+        <i class="codicon codicon-search icon-blue"></i>
+      </div>
+      <div class="activity-item" title="Source Control">
+        <i class="codicon codicon-source-control icon-blue"></i>
+      </div>
+      <div class="activity-item" title="Terminal">
+        <i class="codicon codicon-terminal icon-blue"></i>
+      </div>
+      <div class="activity-item" title="Extensions">
+        <i class="codicon codicon-extensions icon-blue"></i>
+      </div>
+      <!-- Botões das extensões instaladas -->
+      <div id="installed-extensions-activity"></div>
+    </div>
+
+    <!-- Sidebar (Explorer) -->
+    <div id="sidebar">
+      <div id="sidebar-header">
+        <span>Explorador</span>
+        <div id="sidebar-header-actions">
+          <button id="btnNewFile" title="Novo arquivo">+</button>
+          <button id="btnDeleteFile" title="Excluir arquivo atual">🗑</button>
+        </div>
+      </div>
+      <div id="explorer" class="active">
+        <div class="explorer-root">
+          <div class="explorer-root-title">vs code</div>
+          <div id="explorer-files"></div>
+        </div>
+      </div>
+
+      <!-- Source Control Panel -->
+      <div id="source-control">
+        <div class="source-control-section">
+          <div class="source-control-section-title">Mudanças</div>
+          <div id="source-control-changes"></div>
+          <div class="source-control-stats" id="source-control-stats"></div>
+        </div>
+
+        <div class="source-control-section">
+          <div class="source-control-section-title">Mensagem do Commit</div>
+          <input type="text" id="commit-message" class="source-control-input" placeholder="Digite a mensagem do commit..." />
+          <button id="btn-commit" style="width: 100%; padding: 6px; margin-bottom: 12px;">
+            <i class="codicon codicon-check icon-blue"></i> Fazer Commit
+          </button>
+        </div>
+
+        <div class="source-control-section">
+          <div class="source-control-section-title">Histórico</div>
+          <div id="source-control-history"></div>
+        </div>
+      </div>
+
+      <!-- Search Panel -->
+      <div id="search">
+        <div class="search-section">
+          <div class="search-input-group">
+            <input type="text" id="search-input" class="search-input" placeholder="Buscar" />
+            <button id="search-replace-toggle" class="search-toggle" title="Substituir">
+              <i class="codicon codicon-chevron-down"></i>
+            </button>
+          </div>
+          <div id="search-replace-group" class="search-replace-group" style="display: none;">
+            <input type="text" id="replace-input" class="search-input" placeholder="Substituir" />
+          </div>
+          <div class="search-options">
+            <label><input type="checkbox" id="search-case-sensitive"> Diferenciar maiúsculas/minúsculas</label>
+            <label><input type="checkbox" id="search-whole-word"> Palavra inteira</label>
+            <label><input type="checkbox" id="search-regex"> Usar expressão regular</label>
+          </div>
+          <div class="search-actions">
+            <button id="search-prev" class="search-btn">
+              <i class="codicon codicon-arrow-up"></i> Anterior
+            </button>
+            <button id="search-next" class="search-btn">
+              <i class="codicon codicon-arrow-down"></i> Próximo
+            </button>
+            <button id="search-replace" class="search-btn">
+              <i class="codicon codicon-replace"></i> Substituir
+            </button>
+            <button id="search-replace-all" class="search-btn">
+              <i class="codicon codicon-replace-all"></i> Substituir Tudo
+            </button>
+          </div>
+          <div id="search-results" class="search-results"></div>
+        </div>
+      </div>
+
+      <!-- Settings Panel -->
+      <div id="settings">
+        <div class="settings-section">
+          <div class="settings-group">
+            <div class="settings-group-title">Editor</div>
+            <div class="settings-item">
+              <label>Tamanho da Fonte</label>
+              <input type="number" id="setting-font-size" value="14" min="8" max="32" />
+            </div>
+            <div class="settings-item">
+              <label>Espaços por Tab</label>
+              <input type="number" id="setting-tab-size" value="2" min="1" max="8" />
+            </div>
+            <div class="settings-item">
+              <label>
+                <input type="checkbox" id="setting-word-wrap" /> Quebra de linha automática
+              </label>
+            </div>
+            <div class="settings-item">
+              <label>
+                <input type="checkbox" id="setting-minimap" checked /> Mostrar Minimap
+              </label>
+            </div>
+            <div class="settings-item">
+              <label>
+                <input type="checkbox" id="setting-line-numbers" checked /> Mostrar números de linha
+              </label>
+            </div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-group-title">Aparência</div>
+            <div class="settings-item">
+              <label>Tema</label>
+              <select id="setting-theme">
+                <option value="vs-dark">Escuro</option>
+                <option value="vs">Claro</option>
+                <option value="hc-black">Alto Contraste</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Extensions Panel -->
+      <div id="extensions">
+        <div class="extension-search">
+          <input type="text" id="extension-search" placeholder="Buscar extensões..." />
+        </div>
+        <div id="extensions-list"></div>
+      </div>
+    </div>
+
+    <!-- Center (top toolbar + tabs + editor + preview/panel) -->
+    <div id="center">
+      <!-- Top toolbar -->
+<div id="topo">
+  <select id="lingua">
+    <option value="javascript">JavaScript</option>
+    <option value="html">HTML</option>
+          <option value="css">CSS</option>
+  </select>
+
+        <button id="btnExecutar">
+          <i class="codicon codicon-play icon-blue"></i>
+          Executar
+        </button>
+        <button id="btnExportar">
+          <i class="codicon codicon-cloud-download icon-blue"></i>
+          Exportar ZIP
+        </button>
+      </div>
+
+      <!-- Tabs -->
+      <div id="tabs"></div>
+
+      <!-- Editor ocupando toda a largura -->
+      <div id="editor-container">
+        <div id="editor"></div>
+      </div>
+
+      <!-- Terminal Panel -->
+      <div id="terminal-panel" style="display: none;">
+        <div class="panel-header">
+          <span>Terminal</span>
+          <button id="terminal-close" class="panel-close">
+            <i class="codicon codicon-close"></i>
+          </button>
+        </div>
+        <div id="terminal-content">
+          <div id="terminal-output"></div>
+          <div class="terminal-input-line">
+            <span class="terminal-prompt">$</span>
+            <input type="text" id="terminal-input" class="terminal-input" autocomplete="off" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Command Palette -->
+  <div id="command-palette" style="display: none;">
+    <div class="command-palette-container">
+      <input type="text" id="command-palette-input" placeholder="Digite um comando ou busque um arquivo..." />
+      <div id="command-palette-results"></div>
+    </div>
+  </div>
+
+  <!-- Status bar -->
+  <div id="statusbar">
+    <div class="statusbar-left">
+      <span id="status-indicator" class="status-item" title="Status">
+        <i class="codicon codicon-circle-filled"></i>
+      </span>
+      <span id="status-file" class="status-item" title="Arquivo atual">index.html</span>
+      <span id="status-language" class="status-item" title="Linguagem">HTML</span>
+    </div>
+    <div class="statusbar-right">
+      <span id="status-position" class="status-item" title="Posição do cursor">Ln 1, Col 1</span>
+      <span id="status-spaces" class="status-item" title="Espaços por tab">Espaços: 2</span>
+      <span id="status-encoding" class="status-item" title="Encoding">UTF-8</span>
+      <span id="status-eol" class="status-item" title="Fim de linha">LF</span>
+      <span id="status-notifications" class="status-item" title="Notificações">
+        <i class="codicon codicon-bell"></i>
+      </span>
+    </div>
+  </div>
+
+  <!-- Modal de seleção de bibliotecas -->
+  <div id="library-modal">
+    <div id="library-modal-content">
+      <h2>Extensões de Biblioteca</h2>
+      <p>Selecione as bibliotecas que deseja incluir no seu projeto:</p>
+      <div class="library-option">
+        <input type="radio" id="lib-bootstrap" name="css-framework" value="bootstrap">
+        <label for="lib-bootstrap">Html</label>
+      </div>
+      <div class="library-group">
+        <div class="library-group-title">Frameworks JavaScript</div>
+        <div class="library-option">
+          <input type="checkbox" id="lib-react" value="react">
+          <label for="lib-react">React</label>
+        </div>
+        <div class="library-option">
+          <input type="checkbox" id="lib-vue" value="vue">
+          <label for="lib-vue">Vue.js</label>
+        </div>
+        <div class="library-option">
+          <input type="checkbox" id="lib-svelte" value="svelte">
+          <label for="lib-svelte">Svelte</label>
+        </div>
+      </div>
+
+      <div class="library-group">
+        <div class="library-group-title">Frameworks CSS</div>
+        <div class="library-option">
+          <input type="radio" id="lib-tailwind" name="css-framework" value="tailwind">
+          <label for="lib-tailwind">Tailwind CSS</label>
+        </div>
+        <div class="library-option">
+          <input type="radio" id="lib-bootstrap" name="css-framework" value="bootstrap">
+          <label for="lib-bootstrap">Bootstrap</label>
+        </div>
+        <div class="library-option">
+          <input type="radio" id="lib-none-css" name="css-framework" value="none" checked>
+          <label for="lib-none-css">Nenhum</label>
+        </div>
+      </div>
+
+      <div class="library-group">
+        <div class="library-group-title">Bibliotecas 3D</div>
+        <div class="library-option">
+          <input type="checkbox" id="lib-threejs" value="threejs">
+          <label for="lib-threejs">Three.js</label>
+        </div>
+</div>
+
+      <div id="library-modal-actions">
+        <button id="btn-library-cancel">Cancelar</button>
+        <button id="btn-library-confirm" style="background: #007acc;">Criar Projeto</button>
+      </div>
+  </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
